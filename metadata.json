@@ -1,0 +1,5 @@
+{
+  "name": "PDF to Markdown AI Converter",
+  "description": "A high-performance tool that uses Gemini AI to convert PDF documents into perfectly formatted Markdown, preserving structure, tables, and styles.",
+  "requestFramePermissions": []
+}
