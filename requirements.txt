@@ -67,7 +67,7 @@ openpyxl==3.1.5
 packaging==26.0
 pandas==2.3.3
 pi==0.1.2
-pillow==11.3.0
+pillow==12.1.1
 pluggy==1.6.0
 polyfactory==3.2.0
 psutil==7.2.2
