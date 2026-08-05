@@ -27,6 +27,7 @@ const GEMINI_MODELS = [
 ];
 
 const OPENAI_MODELS = [
+  { id: 'gpt-5.5', name: 'GPT-5.5', desc: 'Frontier Professional Work' },
   { id: 'gpt-5.2', name: 'GPT-5.2', desc: 'Next-Gen Intelligence' },
   { id: 'gpt-5-nano', name: 'GPT-5 Nano', desc: 'Next-Gen Edge Efficiency' },
   { id: 'gpt-4o', name: 'GPT-4o', desc: 'Flagship Multimodal Model' },

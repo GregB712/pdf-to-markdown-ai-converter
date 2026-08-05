@@ -2,6 +2,50 @@
 import { GoogleGenAI } from "@google/genai";
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+const OPENAI_MAX_OUTPUT_TOKENS = 4000;
+
+type OpenAITextContent = {
+  type: "text";
+  text: string;
+};
+
+type OpenAIImageContent = {
+  type: "image_url";
+  image_url: { url: string };
+};
+
+type OpenAIChatMessage = {
+  role: "system" | "user";
+  content: string | Array<OpenAITextContent | OpenAIImageContent>;
+};
+
+type OpenAIChatRequestBody = {
+  model: string;
+  messages: OpenAIChatMessage[];
+  max_tokens?: number;
+  max_completion_tokens?: number;
+};
+
+const usesCompletionTokenLimit = (model: string): boolean => {
+  const normalizedModel = model.toLowerCase();
+  return normalizedModel.startsWith("gpt-5") || /^o\d/.test(normalizedModel);
+};
+
+const buildOpenAIChatRequestBody = (model: string, messages: OpenAIChatMessage[]): OpenAIChatRequestBody => {
+  const body: OpenAIChatRequestBody = {
+    model,
+    messages,
+  };
+
+  if (usesCompletionTokenLimit(model)) {
+    body.max_completion_tokens = OPENAI_MAX_OUTPUT_TOKENS;
+  } else {
+    body.max_tokens = OPENAI_MAX_OUTPUT_TOKENS;
+  }
+
+  // GPT-5/o-series models reject non-default temperature values, so leave it omitted.
+  return body;
+};
 
 const withRetry = async <T>(
   fn: () => Promise<T>,
@@ -61,25 +105,23 @@ export const convertWithOpenAI = async (base64Image: string, apiKey: string, mod
   if (!apiKey) throw new Error("OpenAI API Key is missing.");
   
   return withRetry(async () => {
+    const messages: OpenAIChatMessage[] = [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Convert this image into perfect Markdown." },
+          { type: "image_url", image_url: { url: base64Image } }
+        ]
+      }
+    ];
+
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`
       },
-      body: JSON.stringify({
-        model: model,
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "text", text: "Convert this image into perfect Markdown." },
-              { type: "image_url", image_url: { url: base64Image } }
-            ]
-          }
-        ],
-        max_tokens: 4000
-      })
+      body: JSON.stringify(buildOpenAIChatRequestBody(model, messages))
     });
 
     if (!response.ok) {
@@ -145,20 +187,18 @@ export const refineMarkdownImportantSections = async (
   if (provider === 'openai') {
     if (!options.openaiKey) throw new Error("OpenAI API Key is missing.");
     return withRetry(async () => {
+      const messages: OpenAIChatMessage[] = [
+        { role: "system", content: "You are a precise Markdown editor." },
+        { role: "user", content: `${prompt}\n\nMarkdown:\n\n${markdown}` }
+      ];
+
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${options.openaiKey}`
         },
-        body: JSON.stringify({
-          model: options.model,
-          messages: [
-            { role: "system", content: "You are a precise Markdown editor." },
-            { role: "user", content: `${prompt}\n\nMarkdown:\n\n${markdown}` }
-          ],
-          max_tokens: 4000
-        })
+        body: JSON.stringify(buildOpenAIChatRequestBody(options.model, messages))
       });
 
       if (!response.ok) {
